@@ -1,0 +1,14 @@
+# Moi truong Python
+venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Bi mat - KHONG dua len Git
+config/.env
+
+# Du lieu, model, log, backup (lon, sinh ra khi chay)
+data/
+models/
+logs/
+backups/

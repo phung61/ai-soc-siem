@@ -1,0 +1,16 @@
+numpy
+pandas
+pyarrow
+scikit-learn
+xgboost
+lightgbm
+tensorflow
+joblib
+pefile
+sqlalchemy>=2
+psycopg[binary]
+streamlit
+plotly
+pyyaml
+python-dotenv
+requests

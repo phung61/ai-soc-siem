@@ -1,0 +1,60 @@
+# =====================================================================
+# AI-SOC AL - cau hinh chung
+# Moi thu thay doi theo may/mang deu nam o day (khong hardcode trong code).
+# Duong dan tuong doi duoc tinh tu thu muc goc du an (AL_BASE_DIR).
+# Bi mat (mat khau DB, token) nam trong config/.env, KHONG nam o file nay.
+# =====================================================================
+
+app:
+  name: AI-SOC AL
+  phase: 1                 # 1 = phat trien doc lap, 2 = da tich hop SOC
+
+paths:
+  data: data
+  raw: data/raw            # dataset goc: cicids2017/, ember/, lab/
+  processed: data/processed
+  incoming: data/incoming  # du lieu cho xu ly: flows/, wazuh/, files/
+  quarantine: data/quarantine   # file nghi ngo malware (khong thuc thi)
+  models: models
+  logs: logs
+  backups: backups
+
+logging:
+  level: INFO
+  file: al.log
+  max_mb: 10
+  backups: 5
+
+database:
+  url_env: AL_DB_URL       # ten bien trong config/.env
+
+# Nguon du lieu hop le (nguyen tac: luon danh dau nguon)
+sources: [CICIDS2017, EMBER, LAB, SURICATA, WAZUH, DEMO]
+
+# Tai san theo so do mang (dung cho Module 2 - muc do quan trong)
+assets:
+  - {cidr: 192.168.10.0/24, zone: SOC,      criticality: 3}
+  - {cidr: 192.168.30.0/24, zone: DMZ,      criticality: 3}
+  - {cidr: 192.168.20.0/24, zone: ENDPOINT, criticality: 2}
+  - {cidr: 172.16.1.0/24,   zone: EXTERNAL, criticality: 1}
+
+models:
+  anomaly: {active: latest, threshold_quantile: 0.99}
+  alert:   {active: latest}
+  malware: {active: latest, threshold: 0.5}
+
+# Giai doan 1: chi doc file mau. Giai doan 2: doi mode va dien dia chi that.
+collectors:
+  flows:
+    mode: file             # file | sensor
+    sensor_host: 192.168.10.6     # IDS_Suricata (dung o giai doan 2)
+  wazuh:
+    mode: file             # file | indexer
+    indexer_url: https://192.168.10.10:9200   # WAZUH-1 (giai doan 2)
+    verify_tls: false
+  fim:
+    max_file_mb: 50
+
+ti:
+  mode: local              # local | abuseipdb | virustotal
+  cache_ttl_hours: 24
