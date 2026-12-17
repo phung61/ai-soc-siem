@@ -41,7 +41,7 @@ assets:
 models:
   anomaly: {active: latest, threshold_quantile: 0.99}
   alert:   {active: latest}
-  malware: {active: latest, threshold: 0.5}
+  malware: {active: latest, threshold: auto}   # auto = nguong FPR 1% luc train
 
 # Giai doan 1: chi doc file mau. Giai doan 2: doi mode va dien dia chi that.
 collectors:

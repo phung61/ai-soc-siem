@@ -1,4 +1,9 @@
-"""Lenh quan tri AL:  al info | al init | al health"""
+"""Lenh quan tri AL.
+
+  al info | al init | al health
+  al models list | al models activate <module> <version>
+  al malware download | sample | train | scan | run
+"""
 from __future__ import annotations
 
 import argparse
@@ -84,15 +89,118 @@ def cmd_health(_args) -> int:
     return 0 if ok else 1
 
 
+# ------------------------------------------------------------------ models
+def cmd_models_list(args) -> int:
+    from al.common.registry import list_models
+    rows = list_models(args.module)
+    if not rows:
+        print("Chua co model nao.")
+    for r in rows:
+        auc = (r["metrics"] or {}).get("roc_auc")
+        print(f"{'*' if r['is_active'] else ' '} {r['module']:8} {r['version']:18} "
+              f"{r['trained_at']:%Y-%m-%d %H:%M}  auc={auc if auc is None else round(auc, 4)}  {r['dataset']}")
+    return 0
+
+
+def cmd_models_activate(args) -> int:
+    from al.common.registry import set_active
+    set_active(args.module, args.version)
+    print(f"Da kich hoat {args.module} {args.version}")
+    return 0
+
+
+# ------------------------------------------------------------------ malware
+def _csv(v: str) -> list[str]:
+    return [x.strip() for x in v.split(",") if x.strip()]
+
+
+def cmd_malware_download(args) -> int:
+    from al.engines.malware.dataset import download
+    download(_csv(args.types), _csv(args.splits))
+    return 0
+
+
+def cmd_malware_sample(args) -> int:
+    from al.engines.malware.dataset import build_sample
+    build_sample("train", _csv(args.types), args.train_rows, seed=args.seed)
+    build_sample("test", _csv(args.types), args.test_rows, seed=args.seed)
+    return 0
+
+
+def cmd_malware_train(args) -> int:
+    from al.engines.malware.train import train
+    v = train(rounds=args.rounds, early_stop=args.early_stop, activate=not args.no_activate)
+    from al.common.registry import read_json, version_dir
+    m = read_json(version_dir("malware", v) / "metrics.json")
+    print(f"\n=== Model {v} - danh gia tren tap test ({m['rows']} file) ===")
+    print(f"ROC-AUC {m['roc_auc']:.4f} | PR-AUC {m['pr_auc']:.4f}")
+    print(f"Nguong {m['threshold']:.4f}: accuracy {m['accuracy']:.4f}, precision {m['precision']:.4f}, "
+          f"recall {m['recall']:.4f}, F1 {m['f1']:.4f}")
+    print(f"Detection rate @FPR 1%  : {m['fpr_1pct']['detection_rate']:.4f}")
+    print(f"Detection rate @FPR 0.1%: {m['fpr_0.1pct']['detection_rate']:.4f}")
+    for ft, v2 in m.get("per_file_type", {}).items():
+        print(f"  {ft:8} AUC {v2['roc_auc']:.4f} ({v2['rows']} file)")
+    return 0
+
+
+def cmd_malware_scan(args) -> int:
+    from pathlib import Path
+    from al.engines.malware.infer import scan_paths
+    res = scan_paths([Path(p) for p in args.paths], args.source, force=args.force)
+    print(f"Da xu ly {len(res)} file")
+    return 0
+
+
+def cmd_malware_run(_args) -> int:
+    from al.engines.malware.infer import run_incoming
+    print(f"Da xu ly {run_incoming()} file trong incoming/files")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="al", description="Quan tri AI Layer cua AI-SOC")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("info", help="Xem cau hinh dang dung").set_defaults(func=cmd_info)
     sub.add_parser("init", help="Tao thu muc du lieu va bang database").set_defaults(func=cmd_init)
     sub.add_parser("health", help="Kiem tra suc khoe he thong").set_defaults(func=cmd_health)
+
+    pm = sub.add_parser("models", help="Quan ly phien ban model").add_subparsers(dest="sub", required=True)
+    x = pm.add_parser("list", help="Liet ke model (* = dang dung)")
+    x.add_argument("module", nargs="?", choices=["anomaly", "alert", "malware"])
+    x.set_defaults(func=cmd_models_list)
+    x = pm.add_parser("activate", help="Chon version model dang dung")
+    x.add_argument("module", choices=["anomaly", "alert", "malware"]); x.add_argument("version")
+    x.set_defaults(func=cmd_models_activate)
+
+    mw = sub.add_parser("malware", help="Module 3 - Malware Analysis").add_subparsers(dest="sub", required=True)
+    x = mw.add_parser("download", help="Tai EMBER2024 tu HuggingFace")
+    x.add_argument("--types", default="Win64", help="Win32,Win64,Dot_Net (phan cach dau phay)")
+    x.add_argument("--splits", default="train,test")
+    x.set_defaults(func=cmd_malware_download)
+    x = mw.add_parser("sample", help="Lay mau + vector hoa feature (vua RAM)")
+    x.add_argument("--types", default="Win64")
+    x.add_argument("--train-rows", type=int, default=300_000)
+    x.add_argument("--test-rows", type=int, default=100_000)
+    x.add_argument("--seed", type=int, default=42)
+    x.set_defaults(func=cmd_malware_sample)
+    x = mw.add_parser("train", help="Train LightGBM + danh gia + luu version")
+    x.add_argument("--rounds", type=int, default=1000)
+    x.add_argument("--early-stop", type=int, default=50)
+    x.add_argument("--no-activate", action="store_true", help="Khong tu kich hoat model moi")
+    x.set_defaults(func=cmd_malware_train)
+    x = mw.add_parser("scan", help="Cham diem file/thu muc (phan tich tinh)")
+    x.add_argument("paths", nargs="+")
+    x.add_argument("--source", default="LAB")
+    x.add_argument("--force", action="store_true")
+    x.set_defaults(func=cmd_malware_scan)
+    mw.add_parser("run", help="Xu ly file trong data/incoming/files").set_defaults(func=cmd_malware_run)
+
     args = p.parse_args(argv)
     try:
         return args.func(args)
+    except KeyboardInterrupt:
+        print("Da dung theo yeu cau.")
+        return 130
     except Exception as e:
         get_logger("cli").error("%s: %s", type(e).__name__, e)
         return 1
