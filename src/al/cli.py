@@ -3,12 +3,16 @@
   al info | al init | al health
   al models list | al models activate <module> <version>
   al malware download | sample | train | scan | run
+  al anomaly train | ingest | run | check
 """
 from __future__ import annotations
 
 import argparse
+import os
 import shutil
 import sys
+
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")   # an log C++ cua TensorFlow
 
 from sqlalchemy import func, select, text
 
@@ -157,6 +161,52 @@ def cmd_malware_run(_args) -> int:
     return 0
 
 
+# ------------------------------------------------------------------ anomaly
+def cmd_anomaly_train(args) -> int:
+    from al.common.registry import read_json, version_dir
+    from al.engines.anomaly.train import per_attack_table, train
+    v = train(max_train=args.max_train, max_test_benign=args.test_benign, max_test_attack=args.test_attack,
+              use_autoencoder=not args.no_autoencoder, epochs=args.epochs, activate=not args.no_activate)
+    m = read_json(version_dir("anomaly", v) / "metrics.json")
+    c = m["combined"]
+    print(f"\n=== Model {v} - danh gia thu Ba -> thu Sau ({c['benign']} benign, {c['attack']} attack) ===")
+    print(f"{'Model':12} {'ROC-AUC':>8} {'PR-AUC':>8} {'Precision':>10} {'Recall':>8} {'F1':>8} {'FPR':>8}")
+    for name in ("combined", "iforest", "autoencoder"):
+        if name in m:
+            x = m[name]
+            print(f"{name:12} {x['roc_auc']:8.4f} {x['pr_auc']:8.4f} {x['precision']:10.4f} "
+                  f"{x['recall']:8.4f} {x['f1']:8.4f} {x['fpr']:8.4f}")
+    print("\nTy le phat hien theo kieu tan cong (model combined):")
+    print(per_attack_table(m).to_string(index=False, float_format=lambda f: f"{f:.4f}"))
+    return 0
+
+
+def cmd_anomaly_ingest(args) -> int:
+    from pathlib import Path
+    from al.engines.anomaly.infer import ingest_csv
+    # Thu muc incoming mac dinh: file da nap duoc doi ten .csv.done de khong nap lai
+    paths = [Path(p) for p in args.paths] or [get_settings().path("incoming") / "flows"]
+    print(f"Da nap {ingest_csv(paths, args.source, move_done=not args.paths)} flow")
+    return 0
+
+
+def cmd_anomaly_run(_args) -> int:
+    from al.engines.anomaly.infer import run
+    print(f"Da cham diem {run()} flow")
+    return 0
+
+
+def cmd_anomaly_check(args) -> int:
+    from pathlib import Path
+    from al.engines.anomaly.infer import check_drift
+    rep = check_drift(Path(args.csv))
+    bad = rep[rep["ngoai_khoang_train"] > 0.2]
+    print(rep.head(15).to_string(index=False, float_format=lambda f: f"{f:.3f}"))
+    print(f"\n{len(bad)}/{len(rep)} feature co >20% gia tri nam ngoai khoang [p1, p99] cua luc train.")
+    print("Ky vong voi traffic binh thuong: ~2%. Nhieu feature lech manh -> nghi CICFlowMeter/don vi khac.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="al", description="Quan tri AI Layer cua AI-SOC")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -194,6 +244,24 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--force", action="store_true")
     x.set_defaults(func=cmd_malware_scan)
     mw.add_parser("run", help="Xu ly file trong data/incoming/files").set_defaults(func=cmd_malware_run)
+
+    an = sub.add_parser("anomaly", help="Module 1 - Anomaly Detection").add_subparsers(dest="sub", required=True)
+    x = an.add_parser("train", help="Train IF + Autoencoder tren CICIDS2017")
+    x.add_argument("--max-train", type=int, default=400_000)
+    x.add_argument("--test-benign", type=int, default=300_000)
+    x.add_argument("--test-attack", type=int, default=300_000)
+    x.add_argument("--epochs", type=int, default=20)
+    x.add_argument("--no-autoencoder", action="store_true")
+    x.add_argument("--no-activate", action="store_true")
+    x.set_defaults(func=cmd_anomaly_train)
+    x = an.add_parser("ingest", help="Nap CSV CICFlowMeter vao DB (mac dinh data/incoming/flows)")
+    x.add_argument("paths", nargs="*")
+    x.add_argument("--source", default="LAB")
+    x.set_defaults(func=cmd_anomaly_ingest)
+    an.add_parser("run", help="Cham diem flow chua xu ly").set_defaults(func=cmd_anomaly_run)
+    x = an.add_parser("check", help="Kiem tra do lech CSV lab so voi luc train")
+    x.add_argument("csv")
+    x.set_defaults(func=cmd_anomaly_check)
 
     args = p.parse_args(argv)
     try:
