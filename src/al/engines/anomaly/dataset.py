@@ -2,8 +2,10 @@
 
 Chia du lieu theo NGAY (giong thuc te: hoc tu luc mang binh thuong, phat hien ve sau):
   - Train  : BENIGN cua ngay thu Hai (ngay chi co traffic binh thuong)
-  - Calib  : mot phan BENIGN thu Hai giu lai -> dat nguong, early stopping Autoencoder
-  - Test   : thu Ba -> thu Sau (BENIGN + cac kieu tan cong)
+  - Calib  : mot phan BENIGN thu Hai giu lai -> doi diem ve phan vi, early stopping Autoencoder
+  - Val    : thu Tu (nhieu kieu DoS) -> chon cach gop model va nguong
+  - Test   : thu Ba, thu Nam, thu Sau -> chi dung de cham diem cuoi cung
+  (Thu Ba chi co brute force SSH/FTP - loai ma muc flow khong phan biet duoc -> khong hop de chon model.)
 """
 from __future__ import annotations
 
@@ -32,22 +34,25 @@ def read_flow_csv(path: Path) -> pd.DataFrame:
     return df
 
 
-def load_cicids(train_day: str = "Monday") -> tuple[pd.DataFrame, pd.DataFrame]:
+def load_cicids(train_day: str = "Monday", val_day: str = "Wednesday"):
     files = sorted(cicids_dir().rglob("*.csv"))
     if not files:
         raise FileNotFoundError(f"Khong co file CSV trong {cicids_dir()} (giai nen MachineLearningCSV.zip vao day)")
-    train_parts, test_parts = [], []
+    parts = {"train": [], "val": [], "test": []}
     for f in files:
         df = read_flow_csv(f)
         if LABEL_COL not in df.columns:
             log.warning("Bo qua %s: khong co cot Label", f.name)
             continue
         df["day_file"] = f.name
-        (train_parts if train_day.lower() in f.name.lower() else test_parts).append(df)
-        log.info("Doc %-55s %8d dong", f.name, len(df))
-    if not train_parts or not test_parts:
-        raise ValueError(f"Can ca file ngay '{train_day}' (train) va cac ngay khac (test)")
-    return pd.concat(train_parts, ignore_index=True), pd.concat(test_parts, ignore_index=True)
+        name = f.name.lower()
+        role = "train" if train_day.lower() in name else "val" if val_day.lower() in name else "test"
+        parts[role].append(df)
+        log.info("Doc %-58s %8d dong -> %s", f.name, len(df), role)
+    for role, lst in parts.items():
+        if not lst:
+            raise ValueError(f"Khong co file nao cho phan '{role}' (train={train_day}, val={val_day})")
+    return tuple(pd.concat(parts[r], ignore_index=True) for r in ("train", "val", "test"))
 
 
 def select_features(df: pd.DataFrame) -> list[str]:

@@ -166,17 +166,23 @@ def cmd_anomaly_train(args) -> int:
     from al.common.registry import read_json, version_dir
     from al.engines.anomaly.train import per_attack_table, train
     v = train(max_train=args.max_train, max_test_benign=args.test_benign, max_test_attack=args.test_attack,
-              use_autoencoder=not args.no_autoencoder, epochs=args.epochs, activate=not args.no_activate)
+              use_autoencoder=not args.no_autoencoder, epochs=args.epochs, target_fpr=args.target_fpr,
+              val_day=args.val_day, force_mode=args.mode, activate=not args.no_activate)
     m = read_json(version_dir("anomaly", v) / "metrics.json")
-    c = m["combined"]
-    print(f"\n=== Model {v} - danh gia thu Ba -> thu Sau ({c['benign']} benign, {c['attack']} attack) ===")
-    print(f"{'Model':12} {'ROC-AUC':>8} {'PR-AUC':>8} {'Precision':>10} {'Recall':>8} {'F1':>8} {'FPR':>8}")
-    for name in ("combined", "iforest", "autoencoder"):
-        if name in m:
-            x = m[name]
-            print(f"{name:12} {x['roc_auc']:8.4f} {x['pr_auc']:8.4f} {x['precision']:10.4f} "
-                  f"{x['recall']:8.4f} {x['f1']:8.4f} {x['fpr']:8.4f}")
-    print("\nTy le phat hien theo kieu tan cong (model combined):")
+    print(f"\n=== Model {v} ===")
+    print(f"[1] Chon cach gop tren ngay kiem dinh ({m['val_day']}), nguong cho bao nham {m['target_fpr']:.0%}:")
+    print(f"    {'Cach gop':12} {'ROC-AUC':>8} {'Recall':>8} {'FPR':>8}")
+    for name, x in m["selection_val"].items():
+        mark = "  <= chon" if name == m["chosen_mode"] else ""
+        print(f"    {name:12} {x['roc_auc']:8.4f} {x['recall']:8.4f} {x['fpr']:8.4f}{mark}")
+    t = m["test"][m["chosen_mode"]]
+    print(f"\n[2] Ket qua THI (ngay chua dung de train/chon; {t['benign']} benign, {t['attack']} attack):")
+    print(f"    {'Cach gop':12} {'ROC-AUC':>8} {'PR-AUC':>8} {'Precision':>10} {'Recall':>8} {'F1':>8} {'FPR':>8}")
+    for name, x in m["test"].items():
+        mark = "  <= chon" if name == m["chosen_mode"] else ""
+        print(f"    {name:12} {x['roc_auc']:8.4f} {x['pr_auc']:8.4f} {x['precision']:10.4f} "
+              f"{x['recall']:8.4f} {x['f1']:8.4f} {x['fpr']:8.4f}{mark}")
+    print(f"\n[3] Ty le phat hien theo kieu tan cong tren tap thi (cach gop '{m['chosen_mode']}'):")
     print(per_attack_table(m).to_string(index=False, float_format=lambda f: f"{f:.4f}"))
     return 0
 
@@ -250,7 +256,11 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--max-train", type=int, default=400_000)
     x.add_argument("--test-benign", type=int, default=300_000)
     x.add_argument("--test-attack", type=int, default=300_000)
-    x.add_argument("--epochs", type=int, default=20)
+    x.add_argument("--epochs", type=int, default=50)
+    x.add_argument("--val-day", default="Wednesday", help="Ngay dung de chon cach gop va nguong")
+    x.add_argument("--target-fpr", type=float, default=None, help="Ty le bao nham muc tieu (mac dinh 0.01)")
+    x.add_argument("--mode", choices=["iforest", "autoencoder", "mean", "max"], default=None,
+                   help="Ep cach gop (mac dinh: tu chon tren ngay kiem dinh)")
     x.add_argument("--no-autoencoder", action="store_true")
     x.add_argument("--no-activate", action="store_true")
     x.set_defaults(func=cmd_anomaly_train)
