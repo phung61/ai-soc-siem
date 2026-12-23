@@ -4,6 +4,7 @@
   al models list | al models activate <module> <version>
   al malware download | sample | train | scan | run
   al anomaly train | ingest | run | check
+  al alert train | score
 """
 from __future__ import annotations
 
@@ -213,6 +214,33 @@ def cmd_anomaly_check(args) -> int:
     return 0
 
 
+def cmd_alert_train(args) -> int:
+    from al.common.registry import read_json, version_dir
+    from al.engines.alert.train import train
+    v = train(args.eve, source=args.source, test_size=args.test_size, activate=not args.no_activate)
+    m = read_json(version_dir("alert", v) / "metrics.json")
+    print(f"\n=== Module 2 (Alert) {v} - danh gia ({m['n_test']} canh bao test) ===")
+    print(f"Phan bo nhan: {m['label_distribution']}")
+    print(f"{'Model':14} {'Macro-F1':>9} {'Accuracy':>9} {'Recall P1':>10} {'Precision P1':>13}")
+    for name in ("xgboost", "random_forest"):
+        x = m[name]
+        mark = "  <= chon" if name == m["best_model"] else ""
+        print(f"{name:14} {x['macro_f1']:9.4f} {x['accuracy']:9.4f} {x['recall_P1']:10.4f} {x['precision_P1']:13.4f}{mark}")
+    print("\nTheo tung muc (model duoc chon):")
+    b = m[m["best_model"]]
+    for c in ["P1", "P2", "P3"]:
+        pc = b["per_class"][c]
+        print(f"  {c}: precision {pc['precision']:.3f}  recall {pc['recall']:.3f}  f1 {pc['f1']:.3f}  (n={pc['support']})")
+    return 0
+
+
+def cmd_alert_score(args) -> int:
+    from al.engines.alert.infer import ingest_and_score
+    n = ingest_and_score(args.eve, source=args.source, max_rows=args.max_rows)
+    print(f"Da cham {n} canh bao, ghi vao database")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="al", description="Quan tri AI Layer cua AI-SOC")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -250,6 +278,19 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--force", action="store_true")
     x.set_defaults(func=cmd_malware_scan)
     mw.add_parser("run", help="Xu ly file trong data/incoming/files").set_defaults(func=cmd_malware_run)
+
+    al2 = sub.add_parser("alert", help="Module 2 - Alert Classification").add_subparsers(dest="sub", required=True)
+    x = al2.add_parser("train", help="Train XGBoost + Random Forest phan loai P1/P2/P3")
+    x.add_argument("eve", help="Duong dan eve.json / alerts.json")
+    x.add_argument("--source", default="SURICATA")
+    x.add_argument("--test-size", type=float, default=0.25)
+    x.add_argument("--no-activate", action="store_true")
+    x.set_defaults(func=cmd_alert_train)
+    x = al2.add_parser("score", help="Nap canh bao + cham P1/P2/P3 vao database")
+    x.add_argument("eve")
+    x.add_argument("--source", default="SURICATA")
+    x.add_argument("--max-rows", type=int, default=None)
+    x.set_defaults(func=cmd_alert_score)
 
     an = sub.add_parser("anomaly", help="Module 1 - Anomaly Detection").add_subparsers(dest="sub", required=True)
     x = an.add_parser("train", help="Train IF + Autoencoder tren CICIDS2017")
