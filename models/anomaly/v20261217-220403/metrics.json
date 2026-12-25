@@ -1,0 +1,94 @@
+{
+  "combined": {
+    "rows": 601934,
+    "benign": 300000,
+    "attack": 301934,
+    "roc_auc": 0.8738038874444967,
+    "pr_auc": 0.8274448112570573,
+    "precision": 0.8962168871150266,
+    "recall": 0.24393410480436123,
+    "f1": 0.38348931960480587,
+    "fpr": 0.02843,
+    "per_attack": {
+      "Bot": {
+        "rows": 1966,
+        "detection_rate": 0.015768056968463885
+      },
+      "DDoS": {
+        "rows": 68875,
+        "detection_rate": 0.33206533575317604
+      },
+      "DoS GoldenEye": {
+        "rows": 5537,
+        "detection_rate": 0.2517608813436879
+      },
+      "DoS Hulk": {
+        "rows": 124311,
+        "detection_rate": 0.3634272107858516
+      },
+      "DoS Slowhttptest": {
+        "rows": 2958,
+        "detection_rate": 0.7995267072346179
+      },
+      "DoS slowloris": {
+        "rows": 3118,
+        "detection_rate": 0.522771007055805
+      },
+      "FTP-Patator": {
+        "rows": 4270,
+        "detection_rate": 0.0
+      },
+      "Heartbleed": {
+        "rows": 11,
+        "detection_rate": 1.0
+      },
+      "Infiltration": {
+        "rows": 36,
+        "detection_rate": 0.8055555555555556
+      },
+      "PortScan": {
+        "rows": 85500,
+        "detection_rate": 0.001672514619883041
+      },
+      "SSH-Patator": {
+        "rows": 3172,
+        "detection_rate": 0.0
+      },
+      "Web Attack - Brute Force": {
+        "rows": 1507,
+        "detection_rate": 0.0
+      },
+      "Web Attack - Sql Injection": {
+        "rows": 21,
+        "detection_rate": 0.0
+      },
+      "Web Attack - XSS": {
+        "rows": 652,
+        "detection_rate": 0.0
+      }
+    }
+  },
+  "iforest": {
+    "rows": 601934,
+    "benign": 300000,
+    "attack": 301934,
+    "roc_auc": 0.844691252238348,
+    "pr_auc": 0.7720138072848013,
+    "precision": 0.3492181682799702,
+    "recall": 0.01242655679718084,
+    "f1": 0.023999130095497603,
+    "fpr": 0.023306666666666667
+  },
+  "autoencoder": {
+    "rows": 601934,
+    "benign": 300000,
+    "attack": 301934,
+    "roc_auc": 0.8799989719000401,
+    "pr_auc": 0.8707821772478548,
+    "precision": 0.9092319788132086,
+    "recall": 0.7277252644617698,
+    "f1": 0.8084158397627641,
+    "fpr": 0.07311666666666666
+  },
+  "threshold_quantile": 0.99
+}

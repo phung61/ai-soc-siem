@@ -1,0 +1,55 @@
+{
+  "module": "alert",
+  "version": "v20261223-204824",
+  "algorithms": [
+    "XGBoost",
+    "RandomForest"
+  ],
+  "best_model": "xgboost",
+  "classes": [
+    "P1",
+    "P2",
+    "P3"
+  ],
+  "n_features": 29,
+  "features": [
+    "severity",
+    "dst_crit",
+    "src_crit",
+    "has_http",
+    "src_burst_60s",
+    "same_dst_burst_60s",
+    "is_external_src",
+    "anomaly_score",
+    "malware_prob",
+    "ti_score",
+    "has_context",
+    "is_sqli",
+    "is_exploit",
+    "is_traversal",
+    "is_scan",
+    "is_recon",
+    "is_dos",
+    "is_brute",
+    "is_webattack",
+    "is_stream_noise",
+    "proto_TCP",
+    "proto_UDP",
+    "proto_ICMP",
+    "port_web",
+    "port_ssh",
+    "port_db",
+    "port_rdp",
+    "port_dns",
+    "port_other"
+  ],
+  "label_source": "label_rule (quy tac goi y, analyst duyet label_final)",
+  "dataset": "SURICATA eve.json, 45477 canh bao",
+  "libs": {
+    "xgboost": "3.4.1",
+    "scikit-learn": "1.10.0",
+    "numpy": "2.5.5",
+    "pandas": "3.1.2"
+  },
+  "python": "3.12.3"
+}

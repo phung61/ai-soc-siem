@@ -1,0 +1,171 @@
+{
+  "best_model": "xgboost",
+  "label_distribution": {
+    "P3": 42680,
+    "P1": 2216,
+    "P2": 581
+  },
+  "xgboost": {
+    "macro_f1": 0.992730131887264,
+    "accuracy": 0.9995602462620933,
+    "recall_P1": 0.9963898916967509,
+    "precision_P1": 0.9945945945945946,
+    "per_class": {
+      "P1": {
+        "precision": 0.9945945945945946,
+        "recall": 0.9963898916967509,
+        "f1": 0.9954914337240758,
+        "support": 554
+      },
+      "P2": {
+        "precision": 0.9861111111111112,
+        "recall": 0.9793103448275862,
+        "f1": 0.9826989619377162,
+        "support": 145
+      },
+      "P3": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10671
+      }
+    },
+    "confusion": {
+      "labels": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "matrix": [
+        [
+          552,
+          2,
+          0
+        ],
+        [
+          3,
+          142,
+          0
+        ],
+        [
+          0,
+          0,
+          10671
+        ]
+      ]
+    }
+  },
+  "random_forest": {
+    "macro_f1": 0.9941989294161583,
+    "accuracy": 0.9996481970096746,
+    "recall_P1": 0.9963898916967509,
+    "precision_P1": 0.9963898916967509,
+    "per_class": {
+      "P1": {
+        "precision": 0.9963898916967509,
+        "recall": 0.9963898916967509,
+        "f1": 0.9963898916967509,
+        "support": 554
+      },
+      "P2": {
+        "precision": 0.9862068965517241,
+        "recall": 0.9862068965517241,
+        "f1": 0.9862068965517241,
+        "support": 145
+      },
+      "P3": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 10671
+      }
+    },
+    "confusion": {
+      "labels": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "matrix": [
+        [
+          552,
+          2,
+          0
+        ],
+        [
+          2,
+          143,
+          0
+        ],
+        [
+          0,
+          0,
+          10671
+        ]
+      ]
+    }
+  },
+  "generalization": {
+    "macro_f1": 1.0,
+    "accuracy": 1.0,
+    "recall_P1": 1.0,
+    "precision_P1": 1.0,
+    "per_class": {
+      "P1": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1402
+      },
+      "P2": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 475
+      },
+      "P3": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 578
+      }
+    },
+    "confusion": {
+      "labels": [
+        "P1",
+        "P2",
+        "P3"
+      ],
+      "matrix": [
+        [
+          1402,
+          0,
+          0
+        ],
+        [
+          0,
+          475,
+          0
+        ],
+        [
+          0,
+          0,
+          578
+        ]
+      ]
+    },
+    "n_holdout": 2455,
+    "holdout_signatures": [
+      "ET EXPLOIT QNAP Shellshock CVE-2014-6271",
+      "ET INFO GNU/Linux APT User-Agent Outbound likely related to package management",
+      "ET WEB_SERVER Possible MySQL SQLi Attempt Information Schema Access",
+      "ET WEB_SERVER SQL Injection Select Sleep Time Delay",
+      "GPL ICMP PING *NIX",
+      "GPL WEB_SERVER printenv access",
+      "IDS LAB ICMP ping",
+      "IDS LAB Nmap SYN scan detected"
+    ]
+  },
+  "n_total": 45477,
+  "n_test": 11370
+}

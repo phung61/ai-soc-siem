@@ -9,6 +9,5 @@ config/.env
 
 # Du lieu, model, log, backup (lon, sinh ra khi chay)
 data/
-models/
 logs/
 backups/

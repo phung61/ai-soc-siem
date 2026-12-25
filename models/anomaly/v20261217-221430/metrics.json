@@ -1,0 +1,115 @@
+{
+  "chosen_mode": "max",
+  "target_fpr": 0.010000000000000009,
+  "val_day": "Wednesday",
+  "selection_val": {
+    "iforest": {
+      "threshold": 0.991504247876062,
+      "recall": 0.02049918003279869,
+      "fpr": 0.01012,
+      "roc_auc": 0.8687070408183672
+    },
+    "autoencoder": {
+      "threshold": 0.999000499750125,
+      "recall": 0.578826846926123,
+      "fpr": 0.01066,
+      "roc_auc": 0.8754267091816327
+    },
+    "mean": {
+      "threshold": 0.9942528735632183,
+      "recall": 0.026308947642094318,
+      "fpr": 0.01001,
+      "roc_auc": 0.8789583268169273
+    },
+    "max": {
+      "threshold": 0.999000499750125,
+      "recall": 0.5896164153433863,
+      "fpr": 0.01179,
+      "roc_auc": 0.8895095738670453
+    }
+  },
+  "test": {
+    "iforest": {
+      "rows": 600065,
+      "benign": 300000,
+      "attack": 300065,
+      "roc_auc": 0.8315453320002888,
+      "pr_auc": 0.7398323957320696,
+      "precision": 0.038660495507759324,
+      "recall": 0.0009464615999866695,
+      "f1": 0.0018476892498967181,
+      "fpr": 0.02354
+    },
+    "autoencoder": {
+      "rows": 600065,
+      "benign": 300000,
+      "attack": 300065,
+      "roc_auc": 0.8955736281583435,
+      "pr_auc": 0.8067623343411467,
+      "precision": 0.7259173964425321,
+      "recall": 0.07983603552563612,
+      "f1": 0.14385136879777582,
+      "fpr": 0.03015
+    },
+    "mean": {
+      "rows": 600065,
+      "benign": 300000,
+      "attack": 300065,
+      "roc_auc": 0.8860959418792594,
+      "pr_auc": 0.8082878263636004,
+      "precision": 0.08982131461391193,
+      "recall": 0.0018762601436355456,
+      "f1": 0.0036757384937306787,
+      "fpr": 0.019016666666666668
+    },
+    "max": {
+      "rows": 600065,
+      "benign": 300000,
+      "attack": 300065,
+      "roc_auc": 0.8889525309738446,
+      "pr_auc": 0.7991198687856722,
+      "precision": 0.7193983246764944,
+      "recall": 0.0798526985819739,
+      "f1": 0.1437493250782909,
+      "fpr": 0.031153333333333335,
+      "per_attack": {
+        "Bot": {
+          "rows": 1966,
+          "detection_rate": 0.0
+        },
+        "DDoS": {
+          "rows": 125938,
+          "detection_rate": 0.18358239768775111
+        },
+        "FTP-Patator": {
+          "rows": 7808,
+          "detection_rate": 0.00012807377049180329
+        },
+        "Infiltration": {
+          "rows": 36,
+          "detection_rate": 0.3333333333333333
+        },
+        "PortScan": {
+          "rows": 156337,
+          "detection_rate": 0.005296251047416798
+        },
+        "SSH-Patator": {
+          "rows": 5800,
+          "detection_rate": 0.0
+        },
+        "Web Attack - Brute Force": {
+          "rows": 1507,
+          "detection_rate": 0.0
+        },
+        "Web Attack - Sql Injection": {
+          "rows": 21,
+          "detection_rate": 0.0
+        },
+        "Web Attack - XSS": {
+          "rows": 652,
+          "detection_rate": 0.0
+        }
+      }
+    }
+  }
+}
