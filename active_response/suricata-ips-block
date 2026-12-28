@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+# Wazuh Active Response - IPS adaptive block (Muc 3) - co tu het han doc lap
+import sys, json, os, ipaddress, subprocess, time
+from datetime import datetime
+
+LOG_FILE = "/var/ossec/logs/active-responses.log"
+BLOCK_RULES = "/etc/suricata/rules/ti-active-block.rules"
+BLOCK_SECONDS = 300          # thoi gian chan truoc khi tu go (doi tai day)
+SURICATA_SOCKETS = [
+    "/run/suricata/suricata-command.socket",
+    "/var/run/suricata/suricata-command.socket",
+    "/var/run/suricata-command.socket",
+]
+
+def log(msg):
+    try:
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(f"{datetime.now().strftime('%Y/%m/%d %H:%M:%S')} suricata-ips-block: {msg}\n")
+    except Exception:
+        pass
+
+def sid_for(ip):
+    return 7000000 + (int(ipaddress.IPv4Address(ip)) % 900000)
+
+def reload_suricata():
+    sock = next((s for s in SURICATA_SOCKETS if os.path.exists(s)), None)
+    args = ["suricatasc", "-c", "ruleset-reload-nonblocking"] + ([sock] if sock else [])
+    try:
+        out = subprocess.run(args, capture_output=True, text=True, timeout=30)
+        log(f"reload: rc={out.returncode} {out.stdout.strip()} {out.stderr.strip()}")
+        return out.returncode == 0
+    except Exception as e:
+        log(f"reload LOI: {e}")
+        return False
+
+def add_block(ip):
+    sid = sid_for(ip)
+    rule = (f'drop ip {ip} any -> any any '
+            f'(msg:"IPS AR BLOCK TI IP {ip}"; classtype:trojan-activity; '
+            f'sid:{sid}; rev:1;)\n')
+    existing = ""
+    if os.path.exists(BLOCK_RULES):
+        with open(BLOCK_RULES, encoding="utf-8") as f:
+            existing = f.read()
+    if f"sid:{sid};" in existing:
+        log(f"IP {ip} da co luat drop (sid {sid}), bo qua.")
+        return
+    with open(BLOCK_RULES, "a", encoding="utf-8") as f:
+        f.write(rule)
+    log(f"THEM drop {ip} (sid {sid})")
+    reload_suricata()
+    # Tu hen gio go luat sau BLOCK_SECONDS (doc lap voi execd)
+    try:
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "__expire__", ip],
+                         start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log(f"Da hen gio tu go {ip} sau {BLOCK_SECONDS}s")
+    except Exception as e:
+        log(f"Khong hen gio duoc: {e}")
+
+def del_block(ip, auto=False):
+    sid = sid_for(ip)
+    if not os.path.exists(BLOCK_RULES):
+        return
+    with open(BLOCK_RULES, encoding="utf-8") as f:
+        lines = f.readlines()
+    new_lines = [ln for ln in lines if f"sid:{sid};" not in ln]
+    if len(new_lines) != len(lines):
+        with open(BLOCK_RULES, "w", encoding="utf-8") as f:
+            f.writelines(new_lines)
+        log(f"{'TU GO (het han)' if auto else 'GO'} drop {ip} (sid {sid})")
+        reload_suricata()
+
+def extract_ip(alert):
+    data = alert.get("data", {})
+    return (data.get("src_ip") or data.get("srcip") or alert.get("srcip") or "").strip()
+
+def main():
+    # Che do tu het han: duoc chinh script goi lai o tien trinh nen
+    if len(sys.argv) >= 3 and sys.argv[1] == "__expire__":
+        ip = sys.argv[2]
+        time.sleep(BLOCK_SECONDS)
+        del_block(ip, auto=True)
+        sys.exit(0)
+
+    try:
+        msg = json.loads(sys.stdin.readline())
+    except Exception as e:
+        log(f"Khong doc duoc input: {e}")
+        sys.exit(1)
+    command = msg.get("command", "")
+    alert = msg.get("parameters", {}).get("alert", {})
+    ip = extract_ip(alert)
+    if not ip:
+        log("Khong tim thay IP nguon, bo qua.")
+        sys.exit(0)
+    try:
+        ipaddress.IPv4Address(ip)
+    except Exception:
+        log(f"IP khong hop le: {ip}")
+        sys.exit(0)
+    if command == "add":
+        add_block(ip)
+    elif command == "delete":
+        del_block(ip)
+    else:
+        log(f"Lenh khong ho tro: {command}")
+    sys.exit(0)
+
+if __name__ == "__main__":
+    main()
