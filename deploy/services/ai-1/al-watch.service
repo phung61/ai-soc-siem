@@ -1,0 +1,11 @@
+[Unit]
+Description=AL Module 2 (Alert Classification) - watch Wazuh Indexer -> Telegram
+After=network.target postgresql.service
+[Service]
+User=adminal
+WorkingDirectory=/opt/ai-soc-al
+ExecStart=/opt/ai-soc-al/.venv/bin/al alert watch --interval 30
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=multi-user.target

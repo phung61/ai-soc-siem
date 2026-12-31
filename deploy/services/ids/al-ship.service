@@ -1,0 +1,9 @@
+[Unit]
+Description=AL ship pcap /tmp/al_cap -> ai-1 (incoming)
+After=network.target
+[Service]
+User=ids
+ExecStart=/usr/local/bin/al_ship_loop.sh
+Restart=always
+[Install]
+WantedBy=multi-user.target

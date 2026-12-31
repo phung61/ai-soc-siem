@@ -1,0 +1,10 @@
+[Unit]
+Description=AL Module1 capture (SPAN) - bat goi tan cong
+After=network.target
+[Service]
+ExecStartPre=/bin/sh -c 'mkdir -p /tmp/al_cap && chmod 1777 /tmp/al_cap'
+ExecStart=/usr/bin/tcpdump -i ens33 -Z ids -G 30 -w /tmp/al_cap/cap_%%Y%%m%%d_%%H%%M%%S.pcap host 172.16.1.10
+Restart=always
+RestartSec=2
+[Install]
+WantedBy=multi-user.target

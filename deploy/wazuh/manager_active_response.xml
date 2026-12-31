@@ -1,0 +1,11 @@
+<!-- Them vao <ossec_config> cua Manager (/var/ossec/etc/ossec.conf) - giai doan 2 FIM->AR -->
+<command>
+  <name>ship-malware</name>
+  <executable>ship-malware</executable>
+  <timeout_allowed>no</timeout_allowed>
+</command>
+<active-response>
+  <command>ship-malware</command>
+  <location>local</location>
+  <rules_id>554</rules_id>
+</active-response>

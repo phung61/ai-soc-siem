@@ -1,0 +1,3 @@
+<!-- Them vao khoi <syscheck> trong /var/ossec/etc/ossec.conf cua agent (ai-1 hoac endpoint) -->
+<directories realtime="yes" check_all="yes">/opt/ai-soc-al/data/incoming/files</directories>
+<alert_new_files>yes</alert_new_files>

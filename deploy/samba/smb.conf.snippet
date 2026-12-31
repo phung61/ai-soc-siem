@@ -1,0 +1,8 @@
+# Them vao cuoi /etc/samba/smb.conf tren ai-1, roi: smbpasswd -a adminal; systemctl restart smbd
+[malware_in]
+   path = /opt/ai-soc-al/data/incoming/files
+   browseable = yes
+   read only = no
+   valid users = adminal
+   create mask = 0664
+   force user = adminal

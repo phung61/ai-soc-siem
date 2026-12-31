@@ -1,0 +1,11 @@
+[Unit]
+Description=AL Module 1 (Anomaly) live - xu ly pcap tu IDS -> Telegram
+After=network.target postgresql.service
+[Service]
+User=adminal
+ExecStartPre=/bin/mkdir -p /tmp/al_inbox /tmp/al_live_out
+ExecStart=/bin/bash /opt/ai-soc-al/scripts/anomaly_live.sh
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
