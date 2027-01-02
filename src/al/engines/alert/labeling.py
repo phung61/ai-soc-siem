@@ -70,7 +70,7 @@ def label_rule(alert: dict) -> str:
     cat = (alert.get("category") or "").lower()
     flags = classify_signature(sig, cat)
     _, dst_crit = zone_of(alert.get("dst_ip"))
-    _, src_crit = zone_of(alert.get("src_ip"))
+    _, _src_crit = zone_of(alert.get("src_ip"))
     target_crit = max(dst_crit, 1)
 
     serious_cat = any(k in cat for k in [

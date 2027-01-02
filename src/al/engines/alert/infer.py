@@ -46,28 +46,27 @@ def ingest_and_score(eve_path: str, source: str = "SURICATA", max_rows: int | No
     X = build_features(df)
     labels, proba = clf.predict(X)
 
-    with job_run("alert.score") as jr:
-        with eng.begin() as c:
-            for i in range(len(df)):
-                r = df.iloc[i]
-                stmt = pg_insert(alerts).values(
-                    source=source, alert_uid=str(r["alert_uid"])[:128],
-                    alert_ts=None if pd.isna(r["ts"]) else r["ts"].to_pydatetime(),
-                    rule_description=r["signature"], rule_groups=[r["category"]],
-                    suricata_severity=int(r["severity"]) if pd.notna(r["severity"]) else None,
-                    src_ip=r["src_ip"], dst_ip=r["dst_ip"],
-                    dst_port=int(r["dst_port"]) if pd.notna(r["dst_port"]) else None,
-                    raw={"signature_id": r["signature_id"]}, processed=True)
-                stmt = stmt.on_conflict_do_nothing(index_elements=["alert_uid"])
-                aid = c.execute(stmt.returning(alerts.c.id)).scalar()
-                if aid is None:
-                    continue
-                c.execute(insert(alert_labels).values(alert_id=aid, label_rule=r["label_rule"]))
-                c.execute(insert(alert_results).values(
-                    alert_id=aid, priority=labels[i],
-                    proba={cl: float(proba[i][j]) for j, cl in enumerate(clf.le.classes_.tolist())}
-                    if hasattr(clf.le, "classes_") else None,
-                    method="model", model_version=clf.version))
-            jr.rows = len(df)
+    with job_run("alert.score") as jr, eng.begin() as c:
+        for i in range(len(df)):
+            r = df.iloc[i]
+            stmt = pg_insert(alerts).values(
+                source=source, alert_uid=str(r["alert_uid"])[:128],
+                alert_ts=None if pd.isna(r["ts"]) else r["ts"].to_pydatetime(),
+                rule_description=r["signature"], rule_groups=[r["category"]],
+                suricata_severity=int(r["severity"]) if pd.notna(r["severity"]) else None,
+                src_ip=r["src_ip"], dst_ip=r["dst_ip"],
+                dst_port=int(r["dst_port"]) if pd.notna(r["dst_port"]) else None,
+                raw={"signature_id": r["signature_id"]}, processed=True)
+            stmt = stmt.on_conflict_do_nothing(index_elements=["alert_uid"])
+            aid = c.execute(stmt.returning(alerts.c.id)).scalar()
+            if aid is None:
+                continue
+            c.execute(insert(alert_labels).values(alert_id=aid, label_rule=r["label_rule"]))
+            c.execute(insert(alert_results).values(
+                alert_id=aid, priority=labels[i],
+                proba={cl: float(proba[i][j]) for j, cl in enumerate(clf.le.classes_.tolist())}
+                if hasattr(clf.le, "classes_") else None,
+                method="model", model_version=clf.version))
+        jr.rows = len(df)
     log.info("Da cham %d canh bao", len(df))
     return len(df)

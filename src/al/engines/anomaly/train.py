@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import platform
-from importlib.metadata import PackageNotFoundError, version as _pkg_version
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _pkg_version
 
 import joblib
 import pandas as pd
@@ -28,11 +29,16 @@ def pkg_version(name: str) -> str:
 
 
 def _metrics(y, score, pred, labels, with_attacks=True) -> dict:
-    from sklearn.metrics import (average_precision_score, f1_score, precision_score,
-                                 recall_score, roc_auc_score)
+    from sklearn.metrics import (
+        average_precision_score,
+        f1_score,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+    )
     ben = y == 0
     m = {
-        "rows": int(len(y)), "benign": int(ben.sum()), "attack": int((~ben).sum()),
+        "rows": len(y), "benign": int(ben.sum()), "attack": int((~ben).sum()),
         "roc_auc": float(roc_auc_score(y, score)),
         "pr_auc": float(average_precision_score(y, score)),
         "precision": float(precision_score(y, pred, zero_division=0)),

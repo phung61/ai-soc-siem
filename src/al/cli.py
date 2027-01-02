@@ -15,6 +15,8 @@ import sys
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")   # an log C++ cua TensorFlow
 
+import contextlib
+
 from sqlalchemy import func, select, text
 
 from al import __version__
@@ -150,6 +152,7 @@ def cmd_malware_train(args) -> int:
 
 def cmd_malware_scan(args) -> int:
     from pathlib import Path
+
     from al.engines.malware.infer import scan_paths
     res = scan_paths([Path(p) for p in args.paths], args.source, force=args.force)
     print(f"Da xu ly {len(res)} file")
@@ -160,6 +163,23 @@ def cmd_malware_run(_args) -> int:
     from al.engines.malware.infer import run_incoming
     print(f"Da xu ly {run_incoming()} file trong incoming/files")
     return 0
+
+
+def cmd_malware_watch(args) -> int:
+    import time
+
+    from al.engines.malware.infer import run_incoming
+    print(f"[Module 3] Theo doi incoming/files moi {args.interval}s. Ctrl+C de dung.")
+    while True:
+        try:
+            n = run_incoming()
+            if n:
+                print(f"Da xu ly {n} file")
+        except KeyboardInterrupt:
+            return 0
+        except Exception as e:
+            print(f"Loi vong lap (bo qua): {e}")
+        time.sleep(args.interval)
 
 
 # ------------------------------------------------------------------ anomaly
@@ -190,6 +210,7 @@ def cmd_anomaly_train(args) -> int:
 
 def cmd_anomaly_ingest(args) -> int:
     from pathlib import Path
+
     from al.engines.anomaly.infer import ingest_csv
     # Thu muc incoming mac dinh: file da nap duoc doi ten .csv.done de khong nap lai
     paths = [Path(p) for p in args.paths] or [get_settings().path("incoming") / "flows"]
@@ -203,8 +224,29 @@ def cmd_anomaly_run(_args) -> int:
     return 0
 
 
+def cmd_anomaly_watch(args) -> int:
+    import time
+
+    from al.engines.anomaly.infer import ingest_csv, run
+    inc = get_settings().path("incoming") / "flows"
+    print(f"[Module 1] Theo doi {inc} moi {args.interval}s. Ctrl+C de dung.")
+    while True:
+        try:
+            with contextlib.suppress(Exception):
+                ingest_csv([inc], args.source, move_done=True)
+            n = run()
+            if n:
+                print(f"Da cham {n} flow")
+        except KeyboardInterrupt:
+            return 0
+        except Exception as e:
+            print(f"Loi vong lap (bo qua): {e}")
+        time.sleep(args.interval)
+
+
 def cmd_anomaly_check(args) -> int:
     from pathlib import Path
+
     from al.engines.anomaly.infer import check_drift
     rep = check_drift(Path(args.csv))
     bad = rep[rep["ngoai_khoang_train"] > 0.2]
@@ -239,6 +281,18 @@ def cmd_alert_score(args) -> int:
     n = ingest_and_score(args.eve, source=args.source, max_rows=args.max_rows)
     print(f"Da cham {n} canh bao, ghi vao database")
     return 0
+
+
+def cmd_alert_pull(args) -> int:
+    from al.engines.alert.wazuh_indexer import ingest_from_indexer
+    n = ingest_from_indexer(since_minutes=args.since, source=args.source, max_rows=args.max_rows)
+    print(f"Da lay va cham {n} canh bao tu Wazuh Indexer ({args.since} phut gan nhat)")
+    return 0
+
+
+def cmd_alert_watch(args) -> int:
+    from al.engines.alert.wazuh_indexer import watch_indexer
+    return watch_indexer(interval=args.interval, since_minutes=args.since, source=args.source)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -278,6 +332,9 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--force", action="store_true")
     x.set_defaults(func=cmd_malware_scan)
     mw.add_parser("run", help="Xu ly file trong data/incoming/files").set_defaults(func=cmd_malware_run)
+    x = mw.add_parser("watch", help="Chay nen: quet incoming/files lien tuc + bao Telegram")
+    x.add_argument("--interval", type=int, default=15, help="Chu ky quet (giay)")
+    x.set_defaults(func=cmd_malware_watch)
 
     al2 = sub.add_parser("alert", help="Module 2 - Alert Classification").add_subparsers(dest="sub", required=True)
     x = al2.add_parser("train", help="Train XGBoost + Random Forest phan loai P1/P2/P3")
@@ -291,6 +348,18 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--source", default="SURICATA")
     x.add_argument("--max-rows", type=int, default=None)
     x.set_defaults(func=cmd_alert_score)
+
+    x = al2.add_parser("pull", help="Lay canh bao tu Wazuh Indexer (Phase 2) + cham diem")
+    x.add_argument("--since", type=int, default=15, help="So phut gan nhat can lay")
+    x.add_argument("--source", default="WAZUH")
+    x.add_argument("--max-rows", type=int, default=5000)
+    x.set_defaults(func=cmd_alert_pull)
+
+    x = al2.add_parser("watch", help="Chay nen: nap model 1 lan, keo Wazuh lien tuc (on dinh nhat)")
+    x.add_argument("--interval", type=int, default=30, help="Chu ky keo (giay)")
+    x.add_argument("--since", type=int, default=1, help="Cua so lay moi lan (phut)")
+    x.add_argument("--source", default="WAZUH")
+    x.set_defaults(func=cmd_alert_watch)
 
     an = sub.add_parser("anomaly", help="Module 1 - Anomaly Detection").add_subparsers(dest="sub", required=True)
     x = an.add_parser("train", help="Train IF + Autoencoder tren CICIDS2017")
@@ -310,6 +379,10 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("--source", default="LAB")
     x.set_defaults(func=cmd_anomaly_ingest)
     an.add_parser("run", help="Cham diem flow chua xu ly").set_defaults(func=cmd_anomaly_run)
+    x = an.add_parser("watch", help="Chay nen: nap flow + cham diem lien tuc + bao Telegram")
+    x.add_argument("--interval", type=int, default=15, help="Chu ky (giay)")
+    x.add_argument("--source", default="SURICATA")
+    x.set_defaults(func=cmd_anomaly_watch)
     x = an.add_parser("check", help="Kiem tra do lech CSV lab so voi luc train")
     x.add_argument("csv")
     x.set_defaults(func=cmd_anomaly_check)

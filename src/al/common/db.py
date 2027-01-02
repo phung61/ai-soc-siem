@@ -13,8 +13,23 @@ from datetime import datetime, timezone
 from functools import lru_cache
 
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, CheckConstraint, Column, DateTime, Float, ForeignKey,
-    Index, Integer, MetaData, String, Table, Text, UniqueConstraint, create_engine, insert,
+    JSON,
+    BigInteger,
+    Boolean,
+    CheckConstraint,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    UniqueConstraint,
+    create_engine,
+    insert,
     update,
 )
 from sqlalchemy.dialects.postgresql import JSONB

@@ -58,8 +58,8 @@ def _rolling_count(df: pd.DataFrame, keys: list[str], window_s: int = 60) -> pd.
     ts = df["ts"].astype("int64").to_numpy() // 10**9  # giay
     from collections import defaultdict, deque
     buckets: dict = defaultdict(deque)
-    key_vals = list(zip(*[df[k].astype(str).to_numpy() for k in keys]))
-    for i, (k, t) in enumerate(zip(key_vals, ts)):
+    key_vals = list(zip(*[df[k].astype(str).to_numpy() for k in keys], strict=False))
+    for i, (k, t) in enumerate(zip(key_vals, ts, strict=False)):
         dq = buckets[k]
         dq.append(t)
         while dq and t - dq[0] > window_s:

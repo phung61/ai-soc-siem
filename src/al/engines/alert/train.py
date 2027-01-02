@@ -7,7 +7,8 @@ Uu tien Recall cua P1 (khong bo sot canh bao nghiem trong) qua class_weight.
 from __future__ import annotations
 
 import platform
-from importlib.metadata import PackageNotFoundError, version as _pkg_version
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as _pkg_version
 
 import joblib
 import numpy as np
@@ -31,8 +32,13 @@ def pkg_version(name: str) -> str:
 
 
 def _metrics(y_true, y_pred, proba=None) -> dict:
-    from sklearn.metrics import (classification_report, confusion_matrix, f1_score,
-                                 precision_score, recall_score)
+    from sklearn.metrics import (
+        classification_report,
+        confusion_matrix,
+        f1_score,
+        precision_score,
+        recall_score,
+    )
     rep = classification_report(y_true, y_pred, labels=CLASSES, output_dict=True, zero_division=0)
     cm = confusion_matrix(y_true, y_pred, labels=CLASSES)
     return {
@@ -105,12 +111,12 @@ def _generalization_eval(df, X, y, seed):
 
 def train(eve_path: str, source: str = "SURICATA", test_size: float = 0.25,
           seed: int = 42, activate: bool = True) -> str:
+    from pathlib import Path
+
     import xgboost as xgb
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.model_selection import train_test_split
     from sklearn.preprocessing import LabelEncoder
-
-    from pathlib import Path
 
     with job_run("alert.train") as jr:
         log.info("Doc canh bao tu %s ...", eve_path)
@@ -126,7 +132,7 @@ def train(eve_path: str, source: str = "SURICATA", test_size: float = 0.25,
         le = LabelEncoder().fit(CLASSES)
         y_enc = le.transform(y)
 
-        Xtr, Xte, ytr, yte, ytr_s, yte_s = train_test_split(
+        Xtr, Xte, ytr, _yte, _ytr_s, yte_s = train_test_split(
             X, y_enc, y, test_size=test_size, random_state=seed, stratify=y_enc)
 
         # class weight: uu tien P1 (khong bo sot)

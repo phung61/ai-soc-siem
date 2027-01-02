@@ -139,7 +139,7 @@ class AnomalyDetector:
                  threshold=np.array([self.threshold]), mode=np.array([self.mode]))
 
     @classmethod
-    def load(cls, d: Path) -> "AnomalyDetector":
+    def load(cls, d: Path) -> AnomalyDetector:
         cal = np.load(d / "calibration.npz")
         m = cls(use_autoencoder=(d / "autoencoder.keras").exists())
         m.iforest = joblib.load(d / "iforest.joblib")

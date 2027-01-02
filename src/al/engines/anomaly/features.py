@@ -82,7 +82,7 @@ class FlowPreprocessor:
         x[~np.isfinite(x)] = 0.0
         return np.clip(x, 0.0, None)
 
-    def fit(self, df: pd.DataFrame) -> "FlowPreprocessor":
+    def fit(self, df: pd.DataFrame) -> FlowPreprocessor:
         raw = self._raw(df)
         self.q01_, self.q99_ = np.quantile(raw, 0.01, axis=0), np.quantile(raw, 0.99, axis=0)
         z = np.log1p(raw)
