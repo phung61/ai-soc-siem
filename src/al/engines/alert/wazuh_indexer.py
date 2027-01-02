@@ -1,9 +1,4 @@
-"""Thu canh bao tu Wazuh Indexer (OpenSearch) - Phase 2, TU CHUA.
-
-- fetch_alerts: lay canh bao Suricata tu Wazuh (schema ALERT_COLS).
-- ingest_from_indexer: lay + cham P1/P2/P3 + ghi DB (1 lan).
-- watch_indexer: chay nen, NAP MODEL 1 LAN roi lap moi N giay (on dinh nhat).
-"""
+"""Thu canh bao tu Wazuh Indexer (OpenSearch)."""
 from __future__ import annotations
 
 import time
@@ -21,6 +16,7 @@ from al.engines.alert.collector import ALERT_COLS, enrich
 from al.engines.alert.features import build_features
 from al.engines.alert.infer import AlertClassifier
 from al.engines.alert.labeling import label_rule
+from al.common import ai_block
 
 log = get_logger("alert.wazuh_indexer")
 
@@ -109,11 +105,7 @@ def fetch_auth_bruteforce(since_minutes: int = 5, max_rows: int = 200,
 
 
 def ingest_auth_bruteforce(since_minutes: int = 5) -> int:
-    """Brute-force dang nhap host (vd SSH K6) -> Telegram kenh AI (Module 2).
-
-    Wazuh tu tuong quan nhieu lan dang nhap that bai thanh 1 canh bao brute-force;
-    ta chi lay canh bao da tong hop do va gui qua kenh AI (khong dua vao model Suricata).
-    """
+    """Brute-force dang nhap host (vd SSH K6) -> Telegram kenh AI (Module 2)."""
     from al.common.notify import get_notifier
     hits = fetch_auth_bruteforce(since_minutes=since_minutes)
     if not hits:
@@ -162,7 +154,7 @@ def _score_store(df: pd.DataFrame, clf: AlertClassifier, source: str) -> int:
     X = build_features(df)
     labels, proba = clf.predict(X)
     from al.common.notify import get_notifier
-    pending = []  # canh bao MOI -> gui thong bao sau khi commit
+    pending = []
     with job_run("alert.pull") as jr, eng.begin() as c:
         for i in range(len(df)):
             r = df.iloc[i]
@@ -187,7 +179,6 @@ def _score_store(df: pd.DataFrame, clf: AlertClassifier, source: str) -> int:
             pending.append((labels[i], r["src_ip"], r["dst_ip"], r["signature"] or "",
                             r.to_dict(), float(proba[i].max())))
         jr.rows = len(df)
-    # Deduplication: gom su kien cung (nguon, luat, uu tien) trong lot nay thanh 1 canh bao
     notifier = get_notifier()
     from collections import OrderedDict
     groups: OrderedDict = OrderedDict()
@@ -202,6 +193,7 @@ def _score_store(df: pd.DataFrame, clf: AlertClassifier, source: str) -> int:
             g["conf"], g["row"], g["dst"] = conf, row, dst
     for g in groups.values():
         notifier.notify(g["prio"], g["src"], g["dst"], g["rule"], g["row"], g["conf"], g["n"])
+        ai_block.maybe_block(g["prio"], g["src"], g["conf"])
     return len(df)
 
 
@@ -225,7 +217,6 @@ def watch_indexer(interval: int = 30, since_minutes: int = 1, source: str = "WAZ
             n = ingest_from_indexer(since_minutes=since_minutes, source=source, clf=clf)
             if n:
                 log.info("Da cham %d canh bao", n)
-            # Them kenh: brute-force dang nhap host (K6 SSH) tu luat Wazuh
             try:
                 ingest_auth_bruteforce(since_minutes=max(since_minutes, 3))
             except Exception as e:
