@@ -1,0 +1,2 @@
+# /etc/cron.d/ti-cdb  — cap nhat TI CDB list 6 gio/lan
+17 */6 * * * root /usr/bin/python3 /usr/local/bin/update-ti-cdb.py >> /var/log/ti-cdb.log 2>&1
