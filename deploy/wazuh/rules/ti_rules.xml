@@ -1,0 +1,37 @@
+<!-- /var/ossec/etc/rules/ti_rules.xml
+     Luat doi sanh IOC (CDB list) voi nhat ky, gan nhan MITRE ATT&CK. -->
+<group name="threat_intel,">
+
+  <rule id="100200" level="12">
+    <if_sid>86601</if_sid>
+    <list field="src_ip" lookup="address_match_key">etc/lists/ti-malicious-ip</list>
+    <description>TI: Suricata phat hien IP doc hai nguon $(src_ip)</description>
+    <mitre><id>T1071</id></mitre>
+    <group>ti_ip,</group>
+  </rule>
+
+  <rule id="100201" level="12">
+    <if_sid>86601</if_sid>
+    <list field="dest_ip" lookup="address_match_key">etc/lists/ti-malicious-ip</list>
+    <description>TI: ket noi toi IP doc hai $(dest_ip)</description>
+    <mitre><id>T1071</id></mitre>
+    <group>ti_ip,</group>
+  </rule>
+
+  <rule id="100210" level="12">
+    <if_group>sysmon_event_22</if_group>
+    <list field="win.eventdata.queryName" lookup="match_key">etc/lists/ti-malicious-domain</list>
+    <description>TI: $(win.system.computer) truy van domain doc hai $(win.eventdata.queryName)</description>
+    <mitre><id>T1071.004</id></mitre>
+    <group>ti_domain,</group>
+  </rule>
+
+  <rule id="100220" level="13">
+    <if_sid>554,550</if_sid>
+    <list field="md5" lookup="match_key">etc/lists/ti-malware-md5</list>
+    <description>TI: tep co hash ma doc da biet: $(file)</description>
+    <mitre><id>T1204.002</id></mitre>
+    <group>ti_hash,syscheck,</group>
+  </rule>
+
+</group>

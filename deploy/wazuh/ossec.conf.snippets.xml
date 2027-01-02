@@ -1,0 +1,38 @@
+<!-- ===== Cac khoi can them vao /var/ossec/etc/ossec.conf tren WAZUH MANAGER ===== -->
+
+<!-- (1) Khai bao 3 CDB list trong <ruleset> -->
+<ruleset>
+  <list>etc/lists/ti-malicious-ip</list>
+  <list>etc/lists/ti-malicious-domain</list>
+  <list>etc/lists/ti-malware-md5</list>
+</ruleset>
+
+<!-- (2) Tich hop VirusTotal (tra hash qua FIM). Dat api_key that o day, KHONG commit -->
+<integration>
+  <name>virustotal</name>
+  <api_key>PUT_VIRUSTOTAL_KEY_HERE</api_key>
+  <group>syscheck</group>
+  <alert_format>json</alert_format>
+</integration>
+
+<!-- (3) Integration gui Telegram khi chan (luat 100200) -->
+<integration>
+  <name>custom-ti-telegram</name>
+  <rule_id>100200</rule_id>
+  <alert_format>json</alert_format>
+</integration>
+
+<!-- (4) Active Response: chan tai IPS (agent 005) theo IP NGUON doc hai (100200) -->
+<command>
+  <name>suricata-ips-block</name>
+  <executable>suricata-ips-block</executable>
+  <timeout_allowed>yes</timeout_allowed>
+</command>
+
+<active-response>
+  <command>suricata-ips-block</command>
+  <location>defined-agent</location>
+  <agent_id>005</agent_id>
+  <rules_id>100200</rules_id>
+  <timeout>300</timeout>
+</active-response>

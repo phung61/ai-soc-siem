@@ -1,0 +1,9 @@
+<!-- /var/ossec/etc/rules/local_rules.xml  (trich phan tuy chinh lien quan)
+     100100: bao cao khi Suricata (IPS inline) da DROP mot goi. -->
+<group name="suricata,ips,">
+  <rule id="100100" level="10">
+    <decoded_as>json</decoded_as>
+    <field name="event_type">^drop$</field>
+    <description>Suricata IPS BLOCKED: $(alert.signature) ($(src_ip) -> $(dest_ip))</description>
+  </rule>
+</group>
