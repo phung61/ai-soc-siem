@@ -13,3 +13,21 @@ al = "al.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src"]
+
+[tool.ruff.lint]
+# Bo quy tac nhom thong nhat: loi (E/F/W), sap xep import (I), nang cap cu phap (UP),
+# bug tiem an (B), don gian hoa (SIM), bao mat (S), datetime (DTZ), quy tac ruff (RUF)
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "S", "DTZ", "RUF"]
+ignore = [
+  "S110",    # try-except-pass: co chu dich o vong lap nen de dich vu khong sap (da log cac cho quan trong)
+  "BLE001",  # catch Exception rong: chap nhan o vong gui canh bao/nen, uu tien tinh san sang
+  "E501",    # do dai dong: khong chan cung
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/train.py" = ["S101"]   # cho phep assert trong script huan luyen
