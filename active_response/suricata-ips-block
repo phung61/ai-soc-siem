@@ -1,17 +1,56 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# Wazuh Active Response - IPS adaptive block (Muc 3) - co tu het han doc lap
 import sys, json, os, ipaddress, subprocess, time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 LOG_FILE = "/var/ossec/logs/active-responses.log"
 BLOCK_RULES = "/etc/suricata/rules/ti-active-block.rules"
-BLOCK_SECONDS = 300          # thoi gian chan truoc khi tu go (doi tai day)
+BLOCK_SECONDS = 300          # thoi gian chan truoc khi tu go
 SURICATA_SOCKETS = [
     "/run/suricata/suricata-command.socket",
     "/var/run/suricata/suricata-command.socket",
     "/var/run/suricata-command.socket",
 ]
+
+# ==== LOP PHONG HO: KHONG BAO GIO CHAN IP NOI BO ====
+WHITELIST_NETS = [
+    ipaddress.ip_network("192.168.0.0/16"),   # toan bo VLAN noi bo (SOC/ENDPOINT/DMZ)
+    ipaddress.ip_network("127.0.0.0/8"),      # loopback
+    # them IP/gateway can bao ve khac tai day neu muon, vd:
+    # ipaddress.ip_network("172.16.1.1/32"),  # gateway phia attacker
+]
+
+def is_whitelisted(ip):
+    try:
+        addr = ipaddress.ip_address(ip)
+        return any(addr in net for net in WHITELIST_NETS)
+    except Exception:
+        return False
+
+# ==== TELEGRAM (token/chat doc tu file rieng, khong hardcode) ====
+TG_TOKEN_FILE = "/var/ossec/etc/ti-tg.token"
+TG_CHAT_FILE  = "/var/ossec/etc/ti-tg.chat"
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+    except Exception:
+        return ""
+
+def telegram(text):
+    token, chat = _read(TG_TOKEN_FILE), _read(TG_CHAT_FILE)
+    if not token or not chat:
+        return
+    try:
+        import urllib.request, urllib.parse
+        data = urllib.parse.urlencode(
+            {"chat_id": chat, "text": text, "parse_mode": "HTML"}).encode()
+        urllib.request.urlopen(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            data=data, timeout=10)
+    except Exception as e:
+        log(f"Telegram loi: {e}")
 
 def log(msg):
     try:
@@ -50,7 +89,7 @@ def add_block(ip):
         f.write(rule)
     log(f"THEM drop {ip} (sid {sid})")
     reload_suricata()
-    # Tu hen gio go luat sau BLOCK_SECONDS (doc lap voi execd)
+    # hen gio tu go
     try:
         subprocess.Popen([sys.executable, os.path.abspath(__file__), "__expire__", ip],
                          start_new_session=True,
@@ -58,6 +97,16 @@ def add_block(ip):
         log(f"Da hen gio tu go {ip} sau {BLOCK_SECONDS}s")
     except Exception as e:
         log(f"Khong hen gio duoc: {e}")
+    # thong bao Telegram kem gio bat dau / ket thuc
+    start = datetime.now()
+    end = start + timedelta(seconds=BLOCK_SECONDS)
+    telegram(
+        "\U0001F6AB <b>DA CHAN IP</b>\n"
+        f"IP: <b>{ip}</b>\n"
+        f"Bat dau: {start:%H:%M:%S %d/%m/%Y}\n"
+        f"Ket thuc: {end:%H:%M:%S %d/%m/%Y}\n"
+        f"Thoi luong: {BLOCK_SECONDS}s \u00b7 tai IPS (agent 005)"
+    )
 
 def del_block(ip, auto=False):
     sid = sid_for(ip)
@@ -71,19 +120,23 @@ def del_block(ip, auto=False):
             f.writelines(new_lines)
         log(f"{'TU GO (het han)' if auto else 'GO'} drop {ip} (sid {sid})")
         reload_suricata()
+        telegram(
+            "\u2705 <b>DA GO CHAN IP</b>\n"
+            f"IP: <b>{ip}</b>\n"
+            f"Luc: {datetime.now():%H:%M:%S %d/%m/%Y}\n"
+            f"Ly do: {'het han tu go' if auto else 'go thu cong'}"
+        )
 
 def extract_ip(alert):
     data = alert.get("data", {})
     return (data.get("src_ip") or data.get("srcip") or alert.get("srcip") or "").strip()
 
 def main():
-    # Che do tu het han: duoc chinh script goi lai o tien trinh nen
     if len(sys.argv) >= 3 and sys.argv[1] == "__expire__":
         ip = sys.argv[2]
         time.sleep(BLOCK_SECONDS)
         del_block(ip, auto=True)
         sys.exit(0)
-
     try:
         msg = json.loads(sys.stdin.readline())
     except Exception as e:
@@ -99,6 +152,10 @@ def main():
         ipaddress.IPv4Address(ip)
     except Exception:
         log(f"IP khong hop le: {ip}")
+        sys.exit(0)
+    # LOP PHONG HO: bo qua IP noi bo du luat nao kich hoat
+    if is_whitelisted(ip):
+        log(f"IP {ip} thuoc whitelist noi bo, KHONG chan.")
         sys.exit(0)
     if command == "add":
         add_block(ip)
